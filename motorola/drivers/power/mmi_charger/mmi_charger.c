@@ -25,6 +25,7 @@
 #include <linux/string.h>
 #include <linux/mutex.h>
 #include <linux/delay.h>
+#include <linux/math64.h>
 #include <linux/mmi_wake_lock.h>
 #include <soc/qcom/mmi_boot_info.h>
 #include <linux/time64.h>
@@ -2115,8 +2116,22 @@ static int mmi_combine_battery_voltage(struct mmi_charger_chip *chip)
 static int mmi_combine_battery_soh(struct mmi_charger_chip *chip)
 {
 	int state_of_health = 0;
+	union power_supply_propval full, full_design;
 
 	struct mmi_battery_pack *battery = NULL;
+
+	/*
+	 * The SoH in the OEM battery info is not maintained by the firmware,
+	 * so derive it from the fuel gauge's learned capacity when available.
+	 */
+	if (chip->batt_psy &&
+	    !power_supply_get_property(chip->batt_psy,
+			POWER_SUPPLY_PROP_CHARGE_FULL, &full) &&
+	    !power_supply_get_property(chip->batt_psy,
+			POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN, &full_design) &&
+	    full.intval > 0 && full_design.intval > 0)
+		return min_t(int, 100,
+			div_s64((s64)full.intval * 100, full_design.intval));
 
 	list_for_each_entry(battery, &chip->battery_list, list) {
 		if (battery->info->batt_soh != 0) {
