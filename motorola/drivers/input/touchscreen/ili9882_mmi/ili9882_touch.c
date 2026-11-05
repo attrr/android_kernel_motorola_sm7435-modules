@@ -1421,6 +1421,7 @@ void ili_report_gesture_mode(u8 *buf, int len)
 				event.evcode =4;
 			}
 			/* call class method */
+			ilits->imports->report_gesture(&event);
 #ifdef CONFIG_HAS_WAKELOCK
 			wake_lock_timeout(&(ilits->gesture_wakelock), msecs_to_jiffies(5000));
 #else
