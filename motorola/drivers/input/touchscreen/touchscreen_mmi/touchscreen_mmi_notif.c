@@ -51,20 +51,22 @@ static int ts_mmi_queued_stop(struct ts_mmi_dev *touch_cdev) {
 	if (touch_cdev->pdata.gestures_enabled || touch_cdev->pdata.cli_gestures_enabled ||
 		touch_cdev->pdata.support_liquid_detection || touch_cdev->pdata.palm_enabled) {
 #if defined(CONFIG_BOARD_USES_DOUBLE_TAP_CTRL)
-		if(touch_cdev->gesture_mode_type != 0 || touch_cdev->pdata.support_liquid_detection != 0) {
+		unsigned char gestures = ts_mmi_suspend_gestures(touch_cdev);
+
+		if(gestures != 0 || touch_cdev->pdata.support_liquid_detection != 0) {
 			dev_info(DEV_MMI, "%s: try to enter Gesture mode\n", __func__);
 			TRY_TO_CALL(panel_state, touch_cdev->pm_mode, TS_MMI_PM_GESTURE);
 		}
-		if(touch_cdev->gesture_mode_type != 0) {
-			if(touch_cdev->gesture_mode_type & 0x01) {
+		if(gestures != 0) {
+			if(gestures & 0x01) {
 				dev_info(DEV_MMI, "%s: try to enter zero Gesture mode\n", __func__);
 				TRY_TO_CALL(panel_state, touch_cdev->pm_mode, TS_MMI_PM_GESTURE_ZERO);
 			}
-			if(touch_cdev->gesture_mode_type & 0x02) {
+			if(gestures & 0x02) {
 				dev_info(DEV_MMI, "%s: try to enter single Gesture mode\n", __func__);
 				TRY_TO_CALL(panel_state, touch_cdev->pm_mode, TS_MMI_PM_GESTURE_SINGLE);
 			}
-			if(touch_cdev->gesture_mode_type & 0x04) {
+			if(gestures & 0x04) {
 				dev_info(DEV_MMI, "%s: try to enter double Gesture mode\n", __func__);
 				TRY_TO_CALL(panel_state, touch_cdev->pm_mode, TS_MMI_PM_GESTURE_DOUBLE);
 			}
@@ -401,6 +403,12 @@ static void ts_mmi_worker_func(struct work_struct *w)
 				break;
 
 		case TS_MMI_DO_SLEEP:
+#if defined(CONFIG_BOARD_USES_DOUBLE_TAP_CTRL)
+			mutex_lock(&touch_cdev->extif_mutex);
+			touch_cdev->double_tap_armed = !touch_cdev->double_tap_unused;
+			touch_cdev->double_tap_unused = true;
+			mutex_unlock(&touch_cdev->extif_mutex);
+#endif
 			ts_mmi_queued_stop(touch_cdev);
 			break;
 

@@ -368,6 +368,13 @@ static void gesture_set(struct ts_mmi_dev *touch_cdev,
 
 	mutex_lock(&touch_cdev->extif_mutex);
 	sync = _gesture_set(touch_cdev, bit, enable);
+	if (bit == TS_MMI_GESTURE_DOUBLE && enable) {
+		touch_cdev->double_tap_unused = false;
+		/* already configured at suspend */
+		if (touch_cdev->double_tap_armed &&
+		    (touch_cdev->pdata.supported_gesture_type & TS_MMI_GESTURE_DOUBLE))
+			sync = false;
+	}
 	mutex_unlock(&touch_cdev->extif_mutex);
 
 	if (sync && !touch_cdev->udfps_pressed && !touch_cdev->double_tap_pressed)
@@ -881,7 +888,7 @@ static int get_gesture_type_handler(struct device *parent, unsigned char *gestur
 	struct ts_mmi_dev *touch_cdev = ts_mmi_dev_to_cdev(parent);
 	if (!touch_cdev)
 		return -ENODEV;
-	*gesture_type = touch_cdev->gesture_mode_type;
+	*gesture_type = ts_mmi_suspend_gestures(touch_cdev);
 	return 0;
 }
 

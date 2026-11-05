@@ -573,12 +573,31 @@ struct ts_mmi_dev {
 
 	bool			double_tap_pressed;
 	bool			udfps_pressed;
+	/*
+	 * On TDDI panels the touch IC cannot be reconfigured once the panel
+	 * is powered off, but userspace only enables double tap after that.
+	 * Keep double tap armed at suspend unless it was not enabled at all
+	 * during the previous screen off.
+	 */
+	bool			double_tap_armed;
+	bool			double_tap_unused;
 
 	/*
 	 * vendor provided
 	 */
 	struct ts_mmi_methods *mdata;
 };
+
+/* gestures to configure in the touch IC at suspend */
+static inline unsigned char ts_mmi_suspend_gestures(struct ts_mmi_dev *touch_cdev)
+{
+#ifdef CONFIG_BOARD_USES_DOUBLE_TAP_CTRL
+	if (touch_cdev->double_tap_armed &&
+	    (touch_cdev->pdata.supported_gesture_type & TS_MMI_GESTURE_DOUBLE))
+		return touch_cdev->gesture_mode_type | TS_MMI_GESTURE_DOUBLE;
+#endif
+	return touch_cdev->gesture_mode_type;
+}
 
 #define DEV_MMI (touch_cdev->class_dev)
 #define DEV_TS  (touch_cdev->dev)
